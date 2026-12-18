@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { MIN_XMR_DEPOSIT_PICONERO, formatXmrAmount } from "@wxmr/core";
 import { BridgeShell } from "@/components/BridgeShell";
 import { pageMetadata } from "@/lib/site-metadata";
 
@@ -27,7 +28,7 @@ export default function WrappedXmrPage() {
           </section>
           <section>
             <h2>How do I wrap XMR?</h2>
-            <p>Connect a Solana wallet to the <Link className="text-link" href="/">wXMR bridge</Link>, create your reusable Monero deposit address, and send at least 0.1 XMR from your Monero wallet. After 10 Monero confirmations and bridge processing, you receive wXMR. The deposit fee is 0.1%, charged in wXMR.</p>
+            <p>Connect a Solana wallet to the <Link className="text-link" href="/">wXMR bridge</Link>, create your reusable Monero deposit address, and send <strong>at least {formatXmrAmount(MIN_XMR_DEPOSIT_PICONERO)} XMR</strong> from your Monero wallet. After 10 Monero confirmations and bridge processing, you receive wXMR. The deposit fee is 0.1%, charged in wXMR.</p>
             <p>For example, a 1 XMR deposit mints 0.999 wXMR to you and 0.001 wXMR to the fee treasury. You also need SOL for Solana transactions and account creation.</p>
           </section>
           <section>
