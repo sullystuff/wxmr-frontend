@@ -267,8 +267,7 @@ function registerRoutes(prefix: "" | "/api"): void {
       return reply.code(400).send({ error: "unsupported direction" });
     }
     assertValidMoneroAddress(xmrAddress ?? "");
-    // The deposited XMR must clear the bridge's on-chain mint minimum, or it
-    // sits at the deposit address unminted indefinitely.
+    // The Monero bridge ignores payment outputs below the deposit minimum.
     if (BigInt(body.amount) < MIN_XMR_DEPOSIT_PICONERO) {
       return reply.code(400).send({
         error: `amount too small: the Monero bridge mints deposits of at least ${formatXmrAmount(MIN_XMR_DEPOSIT_PICONERO)} XMR`,
