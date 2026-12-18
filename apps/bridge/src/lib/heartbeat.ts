@@ -1,4 +1,5 @@
 import { Buffer } from "buffer";
+import { MIN_XMR_DEPOSIT_PICONERO } from "@wxmr/core";
 import { PublicKey } from "@solana/web3.js";
 import { sha256 } from "@noble/hashes/sha256";
 import { BRIDGE_PROGRAM } from "./chain-history";
@@ -46,7 +47,8 @@ export function validateHeartbeat(value: unknown): HeartbeatSnapshot {
     ids.add(d.id);
   }
   if (v.latestReserve !== null && (!address(v.latestReserve?.account) || !integer(v.latestReserve?.id))) throw new Error("Invalid reserve pointer");
-  return v;
+  // Older signed snapshots can contain dust. Wallet totals and the pool use the same eligible rows.
+  return { ...v, deposits: v.deposits.filter(d => BigInt(d.amountAtomic) >= MIN_XMR_DEPOSIT_PICONERO) };
 }
 export function heartbeatOnline(heartbeat: Heartbeat, now = Date.now() / 1000): boolean {
   return heartbeat.updatedAt <= now + 30 && heartbeat.observedAt <= now + 30 &&
