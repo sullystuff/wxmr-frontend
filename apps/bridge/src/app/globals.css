@@ -524,6 +524,13 @@ svg {
   font-family: var(--font-mono);
   font-size: 10px;
 }
+.fee-breakdown .deposit-minimum dt,
+.fee-breakdown .deposit-minimum dd,
+.deposit-address-box > p strong {
+  color: var(--foreground);
+  font-size: 14px;
+  font-weight: 700;
+}
 .connect-action .wallet-adapter-dropdown,
 .connect-action .wallet-placeholder {
   width: 100%;
