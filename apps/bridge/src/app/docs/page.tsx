@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { XMR_DEPOSIT_DUST_PICONERO, formatXmrAmount } from "@wxmr/core";
+import { MIN_XMR_DEPOSIT_PICONERO, formatXmrAmount } from "@wxmr/core";
 import { BridgeShell } from "@/components/BridgeShell";
 import { Icon } from "@/components/BridgeIcons";
 import { pageMetadata } from "@/lib/site-metadata";
@@ -62,7 +62,7 @@ export default function DocsPage() {
                 </li>
                 <li>
                   <strong>Send native XMR to that address.</strong> Each deposit
-                  must meet the 0.1 XMR minimum. Keep your sender’s transaction
+                  must meet the <strong>{formatXmrAmount(MIN_XMR_DEPOSIT_PICONERO)} XMR minimum</strong>. Keep your sender’s transaction
                   record.
                 </li>
                 <li>
@@ -80,11 +80,8 @@ export default function DocsPage() {
               <div className="doc-callout">
                 <Icon name="info" />
                 <p>
-                  Your reusable address accepts different eligible amounts
-                  without creating a new address. Deposits below 0.1 XMR are not
-                  minted; transfers or individual inputs below{" "}
-                  {formatXmrAmount(XMR_DEPOSIT_DUST_PICONERO)} XMR are ignored
-                  as dust.
+                  The bridge ignores individual payment outputs below{" "}
+                  <strong>{formatXmrAmount(MIN_XMR_DEPOSIT_PICONERO)} XMR</strong>, even when several arrive together.
                 </p>
               </div>
             </section>
@@ -177,7 +174,7 @@ export default function DocsPage() {
                 </div>
                 <div>
                   <span>Minimum deposit</span>
-                  <strong>0.1 XMR</strong>
+                  <strong>{formatXmrAmount(MIN_XMR_DEPOSIT_PICONERO)} XMR</strong>
                 </div>
                 <div>
                   <span>Minimum withdrawal</span>
