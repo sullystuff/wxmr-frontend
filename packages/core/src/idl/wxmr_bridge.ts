@@ -2210,7 +2210,7 @@ export type WxmrBridge = {
     {
       "code": 6009,
       "name": "depositTooSmall",
-      "msg": "Deposit amount too small (minimum 0.1 XMR)"
+      "msg": "Deposit amount too small (minimum 0.01 XMR)"
     },
     {
       "code": 6010,
