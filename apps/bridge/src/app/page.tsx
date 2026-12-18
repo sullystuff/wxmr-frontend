@@ -2,6 +2,8 @@
 
 import { useState, useEffect, useCallback, useRef } from "react";
 import Link from "next/link";
+import { useXmrPrice } from "@/hooks/useXmrPrice";
+import { formatWithdrawalUsd, scaledUsdPrice, usdToPiconero } from "@/lib/withdrawalUsd";
 import {
   useWxmrBridge,
   DepositAccountInfo,
@@ -293,7 +295,24 @@ export default function Home() {
   }, []);
 
   // Withdrawal form state
-  const [withdrawAmount, setWithdrawAmount] = useState("");
+  const rate = scaledUsdPrice(useXmrPrice()?.usd);
+  const [isUsd, setIsUsd] = useState(false);
+  // Keep XMR authoritative across unit switches, MAX, QR scans and price refreshes.
+  const [withdrawAmount, setXmrAmount] = useState("");
+  const [usdDraft, setUsdDraft] = useState<{ text: string; rate: bigint } | null>(null);
+
+  function setWithdrawAmount(xmr: string) {
+    setXmrAmount(xmr);
+    setUsdDraft(null);
+  }
+
+  function editAmount(text: string) {
+    if (!isUsd) return setWithdrawAmount(text);
+    if (!rate) return;
+    const amount = usdToPiconero(text, rate);
+    setUsdDraft({ text, rate });
+    setXmrAmount(amount === null ? "" : formatXmrAmount(amount));
+  }
   const [xmrAddress, setXmrAddress] = useState("");
   const [withdrawExactOut, setWithdrawExactOut] = useState(false);
   const withdrawFeeBps = WITHDRAW_FEE_BPS;
@@ -304,6 +323,20 @@ export default function Home() {
     withdrawExactOut,
     withdrawFeeBps,
   );
+  const invalidUsd = isUsd && !!usdDraft?.text && parsedWithdrawAmount === null;
+  function displayAmount(amount: bigint | undefined, editable: boolean) {
+    if (!isUsd) return editable ? withdrawAmount : amount ? formatXmrAmount(amount) : "";
+    if (!rate) return "";
+    if (editable && usdDraft && (usdDraft.rate === rate || invalidUsd)) return usdDraft.text;
+    const value = editable ? parsedWithdrawAmount : amount;
+    return value == null ? "" : formatWithdrawalUsd(value, rate);
+  }
+
+  function equivalent(amount: bigint | undefined, token: string) {
+    if (isUsd) return `${formatXmrAmount(amount ?? BigInt(0))} ${token}`;
+    return rate ? `≈ $${formatWithdrawalUsd(amount ?? BigInt(0), rate)}` : null;
+  }
+
   const maxWithdrawAmount = withdrawExactOut
     ? getMaxExactReceiveAmount(wxmrBalance, withdrawFeeBps)
     : wxmrBalance;
@@ -322,6 +355,7 @@ export default function Home() {
   const canRequestWithdrawal =
     !loading &&
     isConnected &&
+    (!isUsd || rate !== null) &&
     Boolean(withdrawAmount) &&
     xmrAddressValidation?.valid === true &&
     parsedWithdrawAmount !== null &&
@@ -506,7 +540,8 @@ export default function Home() {
       return;
     }
 
-    const amountPiconero = parseXmrToPiconero(withdrawAmount);
+    if (isUsd && !rate) return;
+    const amountPiconero = parsedWithdrawAmount;
     if (amountPiconero === null || amountPiconero <= BigInt(0)) {
       setError("Invalid amount");
       return;
@@ -708,6 +743,27 @@ export default function Home() {
               </div>
             ) : (
               <>
+                <div className="withdraw-units">
+                  <span>{rate ? `1 XMR ≈ $${formatWithdrawalUsd(PICONERO_PER_XMR, rate)}` : "USD estimate unavailable"}</span>
+                  <div role="group" aria-label="Withdrawal amount unit">
+                    {[false, true].map(usd => (
+                      <button
+                        key={String(usd)}
+                        type="button"
+                        aria-pressed={isUsd === usd}
+                        disabled={usd && !rate}
+                        onClick={() => {
+                          if (usd === isUsd) return;
+                          setIsUsd(usd);
+                          setUsdDraft(null);
+                          if (parsedWithdrawAmount === null) setXmrAmount("");
+                        }}
+                      >
+                        {usd ? "$ USD" : "XMR"}
+                      </button>
+                    ))}
+                  </div>
+                </div>
                 <div className="amount-stack">
                   <div
                     className={`amount-field ${withdrawExactOut ? "computed-field" : "editable-field"}`}
@@ -735,31 +791,26 @@ export default function Home() {
                       </span>
                     </div>
                     <div className="amount-entry">
+                      {isUsd && <span className="usd-prefix" aria-hidden="true">≈ $</span>}
                       <input
                         id="bridge-amount"
                         type="text"
                         inputMode="decimal"
                         autoComplete="off"
                         spellCheck={false}
-                        placeholder="0.00"
-                        aria-label="wXMR amount you send"
-                        value={
-                          withdrawExactOut
-                            ? withdrawPreview
-                              ? formatXmrAmount(withdrawPreview.burnAmount)
-                              : ""
-                            : withdrawAmount
-                        }
-                        readOnly={withdrawExactOut}
-                        onChange={(event) => {
-                          if (!withdrawExactOut)
-                            setWithdrawAmount(event.target.value);
-                        }}
+                        placeholder={isUsd && !rate ? "—" : "0.00"}
+                        aria-label={isUsd ? "Estimated USD you send" : "wXMR amount you send"}
+                        value={displayAmount(withdrawPreview?.burnAmount, !withdrawExactOut)}
+                        readOnly={withdrawExactOut || (isUsd && !rate)}
+                        onChange={(event) => editAmount(event.target.value)}
                       />
                       <span className="asset-pill">
                         <TokenIcon token="wxmr" />
                         wXMR<small>Solana</small>
                       </span>
+                    </div>
+                    <div className="withdraw-equivalent">
+                      {equivalent(withdrawPreview?.burnAmount, "wXMR")}
                     </div>
                   </div>
                   <div className="amount-connector">
@@ -773,31 +824,26 @@ export default function Home() {
                       <span>On Monero</span>
                     </div>
                     <div className="amount-entry">
+                      {isUsd && <span className="usd-prefix" aria-hidden="true">≈ $</span>}
                       <input
                         id="bridge-receive-amount"
                         type="text"
                         inputMode="decimal"
                         autoComplete="off"
                         spellCheck={false}
-                        placeholder="0.00"
-                        aria-label="XMR amount you receive"
-                        value={
-                          withdrawExactOut
-                            ? withdrawAmount
-                            : withdrawPreview
-                              ? formatXmrAmount(withdrawPreview.receiveAmount)
-                              : ""
-                        }
-                        readOnly={!withdrawExactOut}
-                        onChange={(event) => {
-                          if (withdrawExactOut)
-                            setWithdrawAmount(event.target.value);
-                        }}
+                        placeholder={isUsd && !rate ? "—" : "0.00"}
+                        aria-label={isUsd ? "Estimated USD you receive" : "XMR amount you receive"}
+                        value={displayAmount(withdrawPreview?.receiveAmount, withdrawExactOut)}
+                        readOnly={!withdrawExactOut || (isUsd && !rate)}
+                        onChange={(event) => editAmount(event.target.value)}
                       />
                       <span className="asset-pill">
                         <TokenIcon token="xmr" />
                         XMR<small>Monero</small>
                       </span>
+                    </div>
+                    <div className="withdraw-equivalent">
+                      {equivalent(withdrawPreview?.receiveAmount, "XMR")}
                     </div>
                   </div>
                 </div>
@@ -822,6 +868,9 @@ export default function Home() {
                     Set the exact XMR amount to receive
                   </label>
                 </div>
+                {invalidUsd && (
+                  <p className="field-error">Enter a USD amount with up to 2 decimal places.</p>
+                )}
                 {isWithdrawAmountBelowMinimum && (
                   <p className="field-error">
                     Minimum withdrawal {MIN_WITHDRAW_XMR} XMR.
@@ -1394,6 +1443,7 @@ export default function Home() {
           onScan={({ address, amount }) => {
             setXmrAddress(address);
             if (amount !== null) {
+              setIsUsd(false);
               setWithdrawAmount(amount);
               setWithdrawExactOut(true);
             }
