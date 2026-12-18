@@ -46,7 +46,7 @@ export function BridgeStatus({ owner }: { owner?: string }) {
           <tbody>{[...h.deposits].sort((a,b) => Number(b.account === owner)-Number(a.account === owner)).map(d => <tr key={d.id} className={d.account === owner ? "own-deposit" : ""}>
             <td><CopyAddress address={d.account} label="Deposit owner account" className="pool-account">{d.account.slice(0,5)}…{d.account.slice(-5)}</CopyAddress>{d.account === owner && <span className="own-label">YOU</span>}</td>
             <td>{compactXmr(d.amountAtomic, 6)}</td>
-            <td>{d.status === "minting" ? "Minting wXMR" : d.status === "below-minimum" ? "Below 0.1 XMR minimum" : d.blocks ? `${d.blocks} blocks · ${minutes(d.blocks)}` : "Ready to mint"}
+            <td>{d.status === "minting" ? "Minting wXMR" : d.status === "below-minimum" ? "Below minimum at time of snapshot" : d.blocks ? `${d.blocks} blocks · ${minutes(d.blocks)}` : "Ready to mint"}
               <span className="pool-confirmations">{Math.min(10,d.confirmations)}/10 confirmations{d.status === "below-minimum" && d.blocks > 0 ? ` · ${d.blocks} blocks (${minutes(d.blocks)})` : ""}</span></td>
           </tr>)}</tbody>
         </table></div> : <p className="pool-empty muted">{loading ? "Loading pending deposits…" : h ? "No deposits waiting to mint in this snapshot." : "Pending deposit data unavailable."}</p>}
