@@ -880,7 +880,8 @@ function TradeAmountPanel({
       </div>
       {chainId === 'monero' && (
         <div className="mt-2 text-xs leading-relaxed text-pretty text-[#8b919d]">
-          Minimum {MIN_XMR_DEPOSIT_XMR} XMR — the Monero bridge only mints deposits of {MIN_XMR_DEPOSIT_XMR} XMR or more.
+          <strong className="text-sm font-bold text-white">Minimum deposit: {MIN_XMR_DEPOSIT_XMR} XMR.</strong>{" "}
+          Smaller payments are ignored.
         </div>
       )}
     </div>
