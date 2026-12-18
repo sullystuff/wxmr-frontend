@@ -38,3 +38,13 @@ test("invalid unlock totals, duplicate pending transfers and false confirmation 
   assert.throws(()=>validateHeartbeat({ ...f.snapshot,deposits:[f.snapshot.deposits[0],f.snapshot.deposits[0]] }));
   assert.throws(()=>validateHeartbeat({ ...f.snapshot,deposits:[{...f.snapshot.deposits[0],blocks:0}] }));
 });
+
+test("legacy heartbeat dust is excluded from wallet pending totals at the new minimum", () => {
+  const { snapshot } = fixture();
+  const row = snapshot.deposits[0];
+  const deposits = [
+    { ...row, id: "a".repeat(20), amountAtomic: "9999999999", status: "below-minimum" },
+    { ...row, id: "b".repeat(20), amountAtomic: "10000000000" },
+  ];
+  assert.deepEqual(validateHeartbeat({ ...snapshot, deposits }).deposits, [deposits[1]]);
+});
