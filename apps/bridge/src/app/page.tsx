@@ -23,7 +23,6 @@ import {
   PICONERO_PER_XMR,
   MIN_XMR_DEPOSIT_PICONERO,
   MIN_XMR_WITHDRAWAL_PICONERO,
-  XMR_DEPOSIT_DUST_PICONERO,
   formatXmrAmount,
   validateMoneroAddress,
 } from "@wxmr/core";
@@ -35,7 +34,6 @@ const TRANSFER_TABS = ["deposit", "withdraw", "swap"] as const;
 type TransferTab = (typeof TRANSFER_TABS)[number];
 const MIN_WITHDRAW_XMR = formatXmrAmount(MIN_XMR_WITHDRAWAL_PICONERO);
 const MIN_DEPOSIT_XMR = formatXmrAmount(MIN_XMR_DEPOSIT_PICONERO);
-const DEPOSIT_DUST_XMR = formatXmrAmount(XMR_DEPOSIT_DUST_PICONERO);
 const DEPOSIT_FEE_PERCENT = formatFeePercent(DEPOSIT_FEE_BPS);
 
 // Format piconero to XMR (12 decimal places)
@@ -890,9 +888,9 @@ export default function Home() {
                 </dd>
               </div>
               {activeTab === "deposit" && (
-                <div>
+                <div className="deposit-minimum">
                   <dt>Minimum deposit</dt>
-                  <dd>{MIN_DEPOSIT_XMR} XMR</dd>
+                  <dd><strong>{MIN_DEPOSIT_XMR} XMR</strong></dd>
                 </div>
               )}
               <div>
@@ -1015,10 +1013,8 @@ export default function Home() {
                       </button>
                     </div>
                     <p>
-                      Send native XMR to this address. Each eligible deposit
-                      mints automatically after 10 confirmations. Transfers
-                      under {DEPOSIT_DUST_XMR} XMR per transfer or input are
-                      ignored as dust.
+                      <strong>Minimum deposit: {MIN_DEPOSIT_XMR} XMR per payment output.</strong>{" "}
+                      Smaller amounts are ignored. Eligible deposits mint after 10 Monero confirmations.
                     </p>
                   </div>
                 )}
@@ -1087,7 +1083,7 @@ export default function Home() {
                   </strong>
                   <p>
                     {activeTab === "deposit"
-                      ? "Deposit at least 0.1 XMR. Wait for 10 Monero confirmations."
+                      ? `Deposit at least ${MIN_DEPOSIT_XMR} XMR. Wait for 10 Monero confirmations.`
                       : "Confirm your Monero destination and approve the request in your Solana wallet."}
                   </p>
                 </div>
