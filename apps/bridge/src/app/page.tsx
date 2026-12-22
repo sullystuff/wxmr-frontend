@@ -9,6 +9,7 @@ import {
   DepositAccountInfo,
   WithdrawalInfo,
   BridgeConfig,
+  BridgePageSnapshot,
 } from "@/hooks/useWxmrBridge";
 import { WithdrawalRecovery } from "@/components/WithdrawalRecovery";
 import { CancelWithdrawalButton } from "@/components/CancelWithdrawalButton";
@@ -30,13 +31,10 @@ import {
 } from "@wxmr/core";
 
 const BASIS_POINTS = BigInt(10000);
-const DEPOSIT_FEE_BPS = 10;
-const WITHDRAW_FEE_BPS = 10;
 const TRANSFER_TABS = ["deposit", "withdraw", "swap"] as const;
 type TransferTab = (typeof TRANSFER_TABS)[number];
 const MIN_WITHDRAW_XMR = formatXmrAmount(MIN_XMR_WITHDRAWAL_PICONERO);
 const MIN_DEPOSIT_XMR = formatXmrAmount(MIN_XMR_DEPOSIT_PICONERO);
-const DEPOSIT_FEE_PERCENT = formatFeePercent(DEPOSIT_FEE_BPS);
 
 // Format piconero to XMR (12 decimal places)
 function formatXmr(piconero: bigint): string {
@@ -315,10 +313,13 @@ export default function Home() {
   }
   const [xmrAddress, setXmrAddress] = useState("");
   const [withdrawExactOut, setWithdrawExactOut] = useState(false);
-  const withdrawFeeBps = WITHDRAW_FEE_BPS;
-  const withdrawFeePercent = formatFeePercent(withdrawFeeBps);
+  const [fees, setFees] = useState<BridgePageSnapshot["fees"]>(null);
+  const walletFees = fees?.wallet === publicKey?.toBase58() ? fees : null;
+  const depositFeePercent = walletFees ? formatFeePercent(walletFees.depositBps) : "—";
+  const withdrawFeeBps = walletFees?.withdrawalBps;
+  const withdrawFeePercent = withdrawFeeBps === undefined ? "—" : formatFeePercent(withdrawFeeBps);
   const parsedWithdrawAmount = parseXmrToPiconero(withdrawAmount);
-  const withdrawPreview = getWithdrawalPreview(
+  const withdrawPreview = withdrawFeeBps === undefined ? null : getWithdrawalPreview(
     parsedWithdrawAmount,
     withdrawExactOut,
     withdrawFeeBps,
@@ -337,7 +338,7 @@ export default function Home() {
     return rate ? `≈ $${formatWithdrawalUsd(amount ?? BigInt(0), rate)}` : null;
   }
 
-  const maxWithdrawAmount = withdrawExactOut
+  const maxWithdrawAmount = withdrawFeeBps === undefined ? BigInt(0) : withdrawExactOut
     ? getMaxExactReceiveAmount(wxmrBalance, withdrawFeeBps)
     : wxmrBalance;
   const isWithdrawAmountBelowMinimum =
@@ -393,6 +394,7 @@ export default function Home() {
       setDataReady(true);
       setLastSynced(new Date());
       setBridgeConfig(snapshot.bridgeConfig);
+      setFees(snapshot.fees);
       setCirculatingSupply(snapshot.circulatingSupply);
       setWxmrBalance(snapshot.wxmrBalance);
       setPendingBalance(snapshot.pendingBalance);
@@ -416,6 +418,7 @@ export default function Home() {
     const loadRequests = loadRequestRef;
     const historyRequests = historyRequestRef;
     setDataReady(false);
+    setFees(null);
     setLastSynced(null);
     setReviewOpen(false);
     setWxmrBalance(BigInt(0));
@@ -540,7 +543,7 @@ export default function Home() {
       return;
     }
 
-    if (isUsd && !rate) return;
+    if (withdrawFeeBps === undefined || (isUsd && !rate)) return;
     const amountPiconero = parsedWithdrawAmount;
     if (amountPiconero === null || amountPiconero <= BigInt(0)) {
       setError("Invalid amount");
@@ -575,6 +578,7 @@ export default function Home() {
         preview.requestAmount,
         destination,
         withdrawExactOut,
+        withdrawFeeBps,
       );
       if (result) {
         setSuccess(
@@ -659,7 +663,7 @@ export default function Home() {
             onClick={() => selectTab("deposit")}
           >
             <span>Monero → Solana</span>
-            <small>Fee: {DEPOSIT_FEE_PERCENT}</small>
+            <small>Fee: {depositFeePercent}</small>
           </button>
           <button
             id="tab-withdraw"
@@ -932,7 +936,7 @@ export default function Home() {
                 </dt>
                 <dd>
                   {activeTab === "deposit"
-                    ? `${DEPOSIT_FEE_PERCENT} in wXMR`
+                    ? `${depositFeePercent} in wXMR`
                     : `${withdrawPreview ? formatXmr(withdrawPreview.feeAmount) : "—"} wXMR`}
                 </dd>
               </div>
@@ -1087,7 +1091,9 @@ export default function Home() {
             <div className="card-bottom-note">
               <Icon name="shield" />
               {activeTab === "deposit"
-                ? "0.1% minted to the fee treasury. 99.9% to you."
+                ? walletFees
+                  ? `${formatFeePercent(10000 - walletFees.depositBps)} of your deposit goes to you.`
+                  : "The bridge applies your wallet’s fee when minting."
                 : "Review your destination before signing."}
             </div>
           </section>
@@ -1147,7 +1153,7 @@ export default function Home() {
                   </strong>
                   <p>
                     {activeTab === "deposit"
-                      ? "wXMR is minted to your wallet, minus the 0.1% bridge fee."
+                      ? "You receive wXMR after any applicable bridge fee."
                       : "The bridge processes your withdrawal. Follow its status below."}
                   </p>
                 </div>
@@ -1478,7 +1484,7 @@ export default function Home() {
               <dd>{formatXmr(withdrawPreview.burnAmount)} wXMR</dd>
             </div>
             <div>
-              <dt>Bridge fee (0.1%)</dt>
+              <dt>Bridge fee ({withdrawFeePercent})</dt>
               <dd>{formatXmr(withdrawPreview.feeAmount)} wXMR</dd>
             </div>
             <div>

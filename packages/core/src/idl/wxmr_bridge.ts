@@ -1094,6 +1094,37 @@ export type WxmrBridge = {
         {
           "name": "systemProgram",
           "address": "11111111111111111111111111111111"
+        },
+        {
+          "name": "feeOverride",
+          "docs": [
+            "An uninitialized PDA means the default deposit fee applies."
+          ],
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  102,
+                  101,
+                  101,
+                  95,
+                  111,
+                  118,
+                  101,
+                  114,
+                  114,
+                  105,
+                  100,
+                  101
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "owner"
+              }
+            ]
+          }
         }
       ],
       "args": [
@@ -1200,7 +1231,7 @@ export type WxmrBridge = {
       "name": "removeFeeOverride",
       "docs": [
         "admin function",
-        "Remove a user from the fee whitelist - they revert to the global fee.",
+        "Remove the override to restore the separate deposit and withdrawal defaults.",
         "Rent is refunded to the authority."
       ],
       "discriminator": [
@@ -1634,9 +1665,8 @@ export type WxmrBridge = {
       "name": "setFeeOverride",
       "docs": [
         "admin function",
-        "Add or update a per-user withdrawal fee override (the \"fee whitelist\").",
-        "`fee_bps` is the custom fee for that user (0 = free withdrawals) and can be",
-        "adjusted at any time. Only the config authority may call this."
+        "Set the shared deposit and withdrawal fee for a wallet (0 = free).",
+        "Only the config authority may update this override."
       ],
       "discriminator": [
         238,
@@ -2555,9 +2585,8 @@ export type WxmrBridge = {
     {
       "name": "feeOverride",
       "docs": [
-        "Per-user withdrawal fee override - the admin-managed \"fee whitelist\".",
-        "Only writable by the config authority. When present, its fee_bps overrides the",
-        "global fee for that user (0 = free withdrawals)."
+        "Admin-managed fee for both deposits and withdrawals (0 = free).",
+        "Only the config authority may set or remove this override."
       ],
       "type": {
         "kind": "struct",
@@ -2872,6 +2901,13 @@ export type WxmrBridge = {
           }
         ]
       }
+    }
+  ],
+  "constants": [
+    {
+      "name": "depositFeeBps",
+      "type": "u16",
+      "value": "10"
     }
   ]
 };

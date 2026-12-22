@@ -28,12 +28,12 @@ export default function WrappedXmrPage() {
           </section>
           <section>
             <h2>How do I wrap XMR?</h2>
-            <p>Connect a Solana wallet to the <Link className="text-link" href="/">wXMR bridge</Link>, create your reusable Monero deposit address, and send <strong>at least {formatXmrAmount(MIN_XMR_DEPOSIT_PICONERO)} XMR</strong> from your Monero wallet. After 10 Monero confirmations and bridge processing, you receive wXMR. The deposit fee is 0.1%, charged in wXMR.</p>
+            <p>Connect a Solana wallet to the <Link className="text-link" href="/">wXMR bridge</Link>, create your reusable Monero deposit address, and send <strong>at least {formatXmrAmount(MIN_XMR_DEPOSIT_PICONERO)} XMR</strong> from your Monero wallet. After 10 Monero confirmations and bridge processing, you receive wXMR. The standard deposit fee is 0.1%, charged in wXMR.</p>
             <p>For example, a 1 XMR deposit mints 0.999 wXMR to you and 0.001 wXMR to the fee treasury. You also need SOL for Solana transactions and account creation.</p>
           </section>
           <section>
             <h2>How do I unwrap wXMR to native Monero?</h2>
-            <p>Choose Solana → Monero in the bridge, enter your amount and Monero destination, and review the request before signing. The withdrawal fee is 0.1% in wXMR, and the minimum withdrawal is 0.1 XMR. Native XMR is paid after the bridge processes your request.</p>
+            <p>Choose Solana → Monero in the bridge, enter your amount and Monero destination, and review the request before signing. The standard withdrawal fee is 0.1% in wXMR, and the minimum withdrawal is 0.1 XMR. Native XMR is paid after the bridge processes your request.</p>
             <p>Read the <Link className="text-link" href="/docs">bridge guide</Link> for fees, confirmations, pending requests, and cancellation details.</p>
           </section>
           <section>

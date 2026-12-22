@@ -72,7 +72,7 @@ export default function DocsPage() {
                 </li>
                 <li>
                   <strong>Receive wXMR in your Solana wallet.</strong> The
-                  contract mints 99.9% to you and 0.1% to the fee treasury. If
+                  contract mints your share and sends any fee to the treasury. If
                   tokens are waiting in your deposit account, the bridge shows a
                   claim action.
                 </li>
@@ -163,6 +163,10 @@ export default function DocsPage() {
             <section id="fees">
               <span className="doc-number">05 / THE NUMBERS</span>
               <h2>Clear fees. Both directions.</h2>
+              <p>
+                These are the standard rates. Connect your Solana wallet to see
+                your rate. A wallet-specific rate applies in both directions.
+              </p>
               <div className="doc-fee-table">
                 <div>
                   <span>Monero → Solana</span>
@@ -182,7 +186,7 @@ export default function DocsPage() {
                 </div>
               </div>
               <p>
-                For a 1 XMR deposit, the contract mints 0.999 wXMR to you and
+                At the standard rate, a 1 XMR deposit mints 0.999 wXMR to you and
                 0.001 wXMR to the existing fee treasury. For a 1 wXMR withdrawal
                 in “You send” mode, the bridge fee is 0.001 wXMR and the
                 requested native payment is 0.999 XMR.

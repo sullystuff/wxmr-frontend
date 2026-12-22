@@ -19,6 +19,7 @@ import type { WxmrBridge } from '@wxmr/core/idl/wxmr_bridge';
 import { XMR_MINT } from '@wxmr/shared';
 import { knownWithdrawals, pendingWithdrawals, rememberWithdrawals, markWithdrawalPending, markWithdrawalsResolved } from '@/lib/withdrawal-storage';
 import { readWithdrawalCompletion, isWithdrawalReverted, type WithdrawalCompletion } from '@/lib/withdrawal-history';
+import { bridgeFees, feeOverridePda } from '@/lib/bridgeFees';
 import { readHistoryPage } from '@/lib/chain-history';
 import { buildCancelWithdrawalTransaction } from '@wxmr/core/bridge';
 
@@ -72,10 +73,12 @@ export interface BridgeConfig {
   wxmrMint: string;
   totalDeposits: bigint;
   totalWithdrawals: bigint;
+  feeBps: number;
 }
 
 export interface BridgePageSnapshot {
   bridgeConfig: BridgeConfig | null;
+  fees: ReturnType<typeof bridgeFees> | null;
   circulatingSupply: bigint;
   wxmrBalance: bigint;
   pendingBalance: bigint;
@@ -144,6 +147,7 @@ export function useWxmrBridge() {
       wxmrMint: config.wxmrMint.toBase58(),
       totalDeposits: BigInt(config.totalDeposits.toString()),
       totalWithdrawals: BigInt(config.totalWithdrawals.toString()),
+      feeBps: config.feeBps,
     };
   }, [readProgram]);
 
@@ -190,6 +194,7 @@ export function useWxmrBridge() {
           wxmrMint: config.wxmrMint.toBase58(),
           totalDeposits: BigInt(config.totalDeposits.toString()),
           totalWithdrawals: BigInt(config.totalWithdrawals.toString()),
+      feeBps: config.feeBps,
         };
       }
 
@@ -222,6 +227,7 @@ export function useWxmrBridge() {
   const fetchPageSnapshot = useCallback(async (): Promise<BridgePageSnapshot> => {
     const snapshot: BridgePageSnapshot = {
       bridgeConfig: null,
+      fees: null,
       circulatingSupply: BigInt(0),
       wxmrBalance: BigInt(0),
       pendingBalance: BigInt(0),
@@ -242,8 +248,8 @@ export function useWxmrBridge() {
         ? getAssociatedTokenAddressSync(XMR_MINT, depositPda, true, TOKEN_PROGRAM_ID)
         : null;
 
-      if (userTokenAccount && pendingTokenAccount && depositPda) {
-        accountKeys.push(userTokenAccount, pendingTokenAccount, depositPda);
+      if (wallet.publicKey && userTokenAccount && pendingTokenAccount && depositPda) {
+        accountKeys.push(userTokenAccount, pendingTokenAccount, depositPda, feeOverridePda(wallet.publicKey, PROGRAM_ID));
       }
 
       const baseAccountCount = accountKeys.length;
@@ -261,7 +267,7 @@ export function useWxmrBridge() {
       for (let offset = 0; offset < accountKeys.length; offset += 100) {
         infos.push(...await connection.getMultipleAccountsInfo(accountKeys.slice(offset, offset + 100), 'confirmed'));
       }
-      const [configInfo, mintInfo, userTokenInfo, pendingTokenInfo, depositInfo] = infos;
+      const [configInfo, mintInfo, userTokenInfo, pendingTokenInfo, depositInfo, overrideInfo] = infos;
       if (!configInfo || !mintInfo) throw new Error('Bridge configuration or mint is unavailable');
       const resolvedWithdrawals: string[] = [];
       for (let i = baseAccountCount; i < infos.length; i++) {
@@ -291,6 +297,7 @@ export function useWxmrBridge() {
       if (configInfo) {
         if (!configInfo.owner.equals(PROGRAM_ID)) throw new Error('Invalid bridge config owner');
         snapshot.bridgeConfig = decodeBridgeConfig(configInfo.data);
+        snapshot.fees = bridgeFees(readProgram, wallet.publicKey, snapshot.bridgeConfig.feeBps, overrideInfo);
       }
 
       if (mintInfo) {
@@ -315,7 +322,7 @@ export function useWxmrBridge() {
     }
 
     return snapshot;
-  }, [connection, wallet.publicKey, getBridgeConfigPDA, getDepositPDA, decodeBridgeConfig, decodeDepositAccount, decodeWithdrawal]);
+  }, [connection, wallet.publicKey, getBridgeConfigPDA, getDepositPDA, decodeBridgeConfig, decodeDepositAccount, decodeWithdrawal, readProgram]);
 
   // Create deposit account (one per wallet - permanent)
   const createDepositAccount = useCallback(async (): Promise<{ signature: string; depositPda: string } | null> => {
@@ -375,16 +382,21 @@ export function useWxmrBridge() {
   const requestWithdrawal = useCallback(async (
     amount: bigint,
     xmrAddress: string,
-    exactOut = false
+    exactOut: boolean,
+    reviewedFeeBps: number,
   ): Promise<{ signature: string; withdrawalPda: string } | null> => {
     if (!program || !wallet.publicKey) return null;
 
     try {
       const configPda = getBridgeConfigPDA();
       const statePda = PublicKey.findProgramAddressSync([Buffer.from('withdrawal_state'), wallet.publicKey.toBuffer()], PROGRAM_ID)[0];
-      const [configInfo, stateInfo] = await connection.getMultipleAccountsInfo([configPda, statePda], 'confirmed');
+      const feeOverride = feeOverridePda(wallet.publicKey, PROGRAM_ID);
+      const [configInfo, stateInfo, overrideInfo] = await connection.getMultipleAccountsInfo([configPda, statePda, feeOverride], 'confirmed');
       if (!configInfo || !configInfo.owner.equals(PROGRAM_ID)) throw new Error('Bridge not initialized');
       const config = decodeBridgeConfig(configInfo.data);
+      if (bridgeFees(readProgram, wallet.publicKey, config.feeBps, overrideInfo).withdrawalBps !== reviewedFeeBps) {
+        throw new Error('The bridge fee changed. Refresh and review your withdrawal again.');
+      }
 
       // Get user's token account
       const wxmrMint = new PublicKey(config.wxmrMint);
@@ -408,6 +420,7 @@ export function useWxmrBridge() {
         .accountsPartial({
           config: getBridgeConfigPDA(),
           userTokenAccount,
+          feeOverride,
           wxmrMint,
           user: wallet.publicKey,
           tokenProgram: TOKEN_PROGRAM_ID,
