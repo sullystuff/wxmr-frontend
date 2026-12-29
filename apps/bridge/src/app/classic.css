@@ -98,6 +98,17 @@ body {
   overflow-wrap: anywhere;
   font-variant-numeric: tabular-nums;
 }
+.wallet-balance-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  column-gap: 4px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .wallet-balance-row button:disabled svg {
+    animation: bridge-spin 1s linear infinite;
+  }
+}
 .balance-card .wallet-balance {
   color: var(--primary);
 }

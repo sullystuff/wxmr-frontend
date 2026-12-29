@@ -613,12 +613,26 @@ export default function Home() {
             aria-label="Your wXMR balance"
           >
             <p>YOUR SOLANA XMR BALANCE</p>
-            <strong
-              className="wallet-balance"
-              title={isConnected && dataReady ? `${formatXmr(wxmrBalance)} wXMR` : undefined}
-            >
-              {isConnected ? dataReady ? compactXmr(wxmrBalance) : "—" : "0.0000"}
-            </strong>
+            <div className="wallet-balance-row">
+              <strong
+                className="wallet-balance"
+                title={isConnected && dataReady ? `${formatXmr(wxmrBalance)} wXMR` : undefined}
+              >
+                {isConnected ? dataReady ? compactXmr(wxmrBalance) : "—" : "0.0000"}
+              </strong>
+              {isConnected && (
+                <button
+                  type="button"
+                  className="icon-button"
+                  aria-label="Refresh XMR balance"
+                  title="Refresh XMR balance"
+                  disabled={refreshingData}
+                  onClick={loadData}
+                >
+                  <Icon name="refresh" width={16} height={16} />
+                </button>
+              )}
+            </div>
             <span>wXMR on Solana</span>
           </section>
           <section
