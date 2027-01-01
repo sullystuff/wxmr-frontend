@@ -12,6 +12,7 @@ import {
   BridgePageSnapshot,
 } from "@/hooks/useWxmrBridge";
 import { WithdrawalRecovery } from "@/components/WithdrawalRecovery";
+import { NO_PAYMENT_TRACING, NO_PUBLIC_PROOF } from "@/lib/withdrawal-proof-notice";
 import { CancelWithdrawalButton } from "@/components/CancelWithdrawalButton";
 import { QRCodeSVG } from "qrcode.react";
 import { CopyAddress } from "@wxmr/shared";
@@ -313,6 +314,8 @@ export default function Home() {
   }
   const [xmrAddress, setXmrAddress] = useState("");
   const [withdrawExactOut, setWithdrawExactOut] = useState(false);
+  const [skipProof, setSkipProof] = useState(false);
+  const [showProofHelp, setShowProofHelp] = useState(false);
   const [fees, setFees] = useState<BridgePageSnapshot["fees"]>(null);
   const walletFees = fees?.wallet === publicKey?.toBase58() ? fees : null;
   const depositFeePercent = walletFees ? formatFeePercent(walletFees.depositBps) : "—";
@@ -579,6 +582,7 @@ export default function Home() {
         destination,
         withdrawExactOut,
         withdrawFeeBps,
+        skipProof,
       );
       if (result) {
         setSuccess(
@@ -885,6 +889,51 @@ export default function Home() {
                     />
                     Set the exact XMR amount to receive
                   </label>
+                </div>
+                <div className="amount-hint proof-preference">
+                  <div className="proof-preference-row">
+                    <label className="exact-receive">
+                      <input
+                        type="checkbox"
+                        checked={skipProof}
+                        disabled={loading}
+                        onChange={(event) => setSkipProof(event.target.checked)}
+                        aria-describedby="proof-preference-note"
+                      />
+                      Skip public withdrawal proof
+                    </label>
+                    <button
+                      type="button"
+                      className="proof-help-button"
+                      aria-label="How does skipping the proof improve privacy?"
+                      aria-expanded={showProofHelp}
+                      aria-controls="proof-privacy-help"
+                      onClick={() => setShowProofHelp((open) => !open)}
+                      onKeyDown={(event) => {
+                        if (event.key === "Escape") setShowProofHelp(false);
+                      }}
+                    >
+                      <span aria-hidden="true">?</span>
+                    </button>
+                  </div>
+                  <p id="proof-privacy-help" hidden={!showProofHelp}>
+                    A public proof lets anyone match your Solana withdrawal to a
+                    specific Monero transaction and verify the payment. Skipping
+                    the proof removes that direct public link. Your Solana wallet,
+                    withdrawal amount and Monero address remain public, and the
+                    bridge still knows which transaction paid you.
+                  </p>
+                  <p id="proof-preference-note" aria-live="polite">
+                    {skipProof ? (
+                      <>
+                        <strong className="proof-warning">{NO_PUBLIC_PROOF}</strong>{" "}
+                        The amount and destination stay public.
+                        <span className="proof-support-note">{NO_PAYMENT_TRACING}</span>
+                      </>
+                    ) : (
+                      "The bridge publishes the Monero transaction ID, payment key and signed transaction on Solana for verification and recovery."
+                    )}
+                  </p>
                 </div>
                 {invalidUsd && (
                   <p className="field-error">Enter a USD amount with up to 2 decimal places.</p>
@@ -1337,6 +1386,12 @@ export default function Home() {
                               </a>
                             </dd>
                           </div>
+                          {withdrawal.skipProof && (
+                            <div>
+                              <dt>Withdrawal proof</dt>
+                              <dd>Opted out</dd>
+                            </div>
+                          )}
                         </dl>
                         <div className="transfer-progress">
                           <span className="done">Requested</span>
@@ -1502,12 +1557,22 @@ export default function Home() {
               <dd>{formatXmr(withdrawPreview.feeAmount)} wXMR</dd>
             </div>
             <div>
+              <dt>Withdrawal proof</dt>
+              <dd>{skipProof ? "Not published" : "Public"}</dd>
+            </div>
+            <div>
               <dt>You receive</dt>
               <dd>{formatXmr(withdrawPreview.receiveAmount)} XMR</dd>
             </div>
           </dl>
           <p className="field-label">To your Monero address</p>
           <p className="review-destination">{trimmedXmrAddress}</p>
+          {skipProof && (
+            <p className="proof-warning">
+              {NO_PUBLIC_PROOF}
+              <span className="proof-support-note">{NO_PAYMENT_TRACING}</span>
+            </p>
+          )}
           <p className="action-footnote">
             Solana network costs are separate. Your wallet shows the final
             transaction costs.

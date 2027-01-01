@@ -29,7 +29,7 @@ type RecoveryPiece = { xmr_tx_hash: string; recovery_hash: number[]; total: numb
 export type WithdrawalCompletion = {
   withdrawalPda: string; user: string; nonce: bigint; amount: bigint; xmrAddress: string;
   status: 'completed'; createdAt: number; completedAt: number | null;
-  xmrTxHash: string; xmrTxKey: string; completionSignature: string;
+  skipProof: boolean; xmrTxHash: string; xmrTxKey: string; completionSignature: string;
   recovery?: { hash: number[]; total: number; inline?: number[] };
 };
 type SignatureEntry = { signature: string; err: unknown; blockTime: number | null };
@@ -46,7 +46,8 @@ export function recoveryPieces(tx: HistoryTransaction, withdrawal: string): Reco
     const definition = recoveryInstructions.find(item => item.name === decoded.name)!;
     const index = definition.accounts.findIndex(account => account.name === 'withdrawal');
     if (ix.accounts[index] !== withdrawal) continue;
-    pieces.push(decoded.data as RecoveryPiece);
+    const piece = decoded.data as RecoveryPiece;
+    if (piece.xmr_tx_hash) pieces.push(piece);
   }
   return pieces;
 }
@@ -59,12 +60,13 @@ export function extractWithdrawalCompletion(tx: HistoryTransaction, withdrawal: 
   for (const event of events) {
     if (event.name !== 'WithdrawCompletedEvent') continue;
     const data = event.data;
+    const skipProof = data.xmr_tx_hash === '' && data.xmr_tx_key === '';
     if (data.withdrawal_pda.toBase58() !== withdrawal || data.user.toBase58() !== owner ||
-        !/^[a-f0-9]{64}$/i.test(data.xmr_tx_hash)) continue;
-    const recovery = recoveryPieces(tx, withdrawal).find(piece => piece.xmr_tx_hash === data.xmr_tx_hash);
+        (!skipProof && !/^[a-f0-9]{64}$/i.test(data.xmr_tx_hash))) continue;
+    const recovery = skipProof ? undefined : recoveryPieces(tx, withdrawal).find(piece => piece.xmr_tx_hash === data.xmr_tx_hash);
     return { withdrawalPda: withdrawal, user: owner, nonce: request ? BigInt(request.nonce.toString()) : BigInt(0), amount: BigInt(data.amount.toString()),
       xmrAddress: data.xmr_address, status: 'completed', createdAt: request ? Number(request.created_at.toString()) : time ?? 0, completedAt: time,
-      xmrTxHash: data.xmr_tx_hash, xmrTxKey: data.xmr_tx_key, completionSignature: signature,
+      skipProof, xmrTxHash: data.xmr_tx_hash, xmrTxKey: data.xmr_tx_key, completionSignature: signature,
       ...(recovery ? { recovery: { hash: [...recovery.recovery_hash], total: recovery.total, ...(recovery.offset === 0 && recovery.data.length === recovery.total ? { inline: [...recovery.data] } : {}) } } : {}) };
   }
   return null;

@@ -3,6 +3,7 @@ import { MIN_XMR_DEPOSIT_PICONERO, formatXmrAmount } from "@wxmr/core";
 import { BridgeShell } from "@/components/BridgeShell";
 import { Icon } from "@/components/BridgeIcons";
 import { pageMetadata } from "@/lib/site-metadata";
+import { NO_PAYMENT_TRACING } from "@/lib/withdrawal-proof-notice";
 
 export const metadata = pageMetadata(
   "/docs",
@@ -93,6 +94,15 @@ export default function DocsPage() {
                   <strong>Choose the Solana → Monero direction.</strong> Enter
                   your wXMR amount, or enable exact receive to specify the XMR
                   you want to get.
+                </li>
+                <li>
+                  <strong>Choose whether to publish a proof.</strong> By default,
+                  the bridge posts the Monero transaction ID, payment key and
+                  signed transaction on Solana. Select <strong>Skip public
+                  withdrawal proof</strong> to omit them. You won’t see the
+                  Monero transaction ID (TXID), payment key or signed transaction
+                  (hex) on the bridge page, even after completion. Your
+                  destination and amount remain public. {NO_PAYMENT_TRACING}
                 </li>
                 <li>
                   <strong>Enter your Monero destination.</strong> Check the

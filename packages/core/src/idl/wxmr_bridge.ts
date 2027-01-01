@@ -575,7 +575,8 @@ export type WxmrBridge = {
       "name": "completeWithdrawal",
       "docs": [
         "Archive a compressed public Monero transaction piece. The final piece",
-        "completes the Sending withdrawal and refunds its rent to authority."
+        "completes the Sending withdrawal and refunds its rent to authority.",
+        "Opted-out requests require empty strings and data, and zero recovery fields."
       ],
       "discriminator": [
         107,
@@ -1305,6 +1306,215 @@ export type WxmrBridge = {
         {
           "name": "user",
           "type": "pubkey"
+        }
+      ]
+    },
+    {
+      "name": "requestPrivateWithdraw",
+      "docs": [
+        "Same burn and fees as request_withdrawal, without publication of the",
+        "Monero transaction. The destination and amount remain public on Solana."
+      ],
+      "discriminator": [
+        174,
+        45,
+        220,
+        206,
+        113,
+        215,
+        247,
+        94
+      ],
+      "accounts": [
+        {
+          "name": "config",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "withdrawal",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  119,
+                  105,
+                  116,
+                  104,
+                  100,
+                  114,
+                  97,
+                  119,
+                  97,
+                  108
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "user"
+              },
+              {
+                "kind": "arg",
+                "path": "nonce"
+              }
+            ]
+          }
+        },
+        {
+          "name": "wxmrMint",
+          "writable": true,
+          "relations": [
+            "config"
+          ]
+        },
+        {
+          "name": "userTokenAccount",
+          "writable": true
+        },
+        {
+          "name": "feeTreasury",
+          "docs": [
+            "Config-owned treasury that receives the wXMR fee."
+          ],
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  102,
+                  101,
+                  101,
+                  95,
+                  116,
+                  114,
+                  101,
+                  97,
+                  115,
+                  117,
+                  114,
+                  121
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "feeOverride",
+          "docs": [
+            "validated by seeds; the account may be uninitialized, in which case the",
+            "global fee applies. Read-only."
+          ],
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  102,
+                  101,
+                  101,
+                  95,
+                  111,
+                  118,
+                  101,
+                  114,
+                  114,
+                  105,
+                  100,
+                  101
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "user"
+              }
+            ]
+          }
+        },
+        {
+          "name": "user",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "tokenProgram",
+          "address": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+        },
+        {
+          "name": "systemProgram",
+          "address": "11111111111111111111111111111111"
+        },
+        {
+          "name": "withdrawalState",
+          "docs": [
+            "Per-user nonce watermark; `nonce` must exceed its `last_nonce`. Created",
+            "here on first use. Kept last in the account list so a client built from",
+            "this IDL stays compatible with the pre-upgrade program, which treats it",
+            "as a trailing remaining account."
+          ],
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  119,
+                  105,
+                  116,
+                  104,
+                  100,
+                  114,
+                  97,
+                  119,
+                  97,
+                  108,
+                  95,
+                  115,
+                  116,
+                  97,
+                  116,
+                  101
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "user"
+              }
+            ]
+          }
+        }
+      ],
+      "args": [
+        {
+          "name": "nonce",
+          "type": "u64"
+        },
+        {
+          "name": "amount",
+          "type": "u64"
+        },
+        {
+          "name": "xmrAddress",
+          "type": "string"
+        },
+        {
+          "name": "exactOut",
+          "type": "bool"
         }
       ]
     },
@@ -2898,6 +3108,12 @@ export type WxmrBridge = {
           },
           {
             "name": "completed"
+          },
+          {
+            "name": "pendingWithoutProof"
+          },
+          {
+            "name": "sendingWithoutProof"
           }
         ]
       }

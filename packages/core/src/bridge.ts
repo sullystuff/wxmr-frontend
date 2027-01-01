@@ -42,6 +42,7 @@ export interface RequestWithdrawalOptions {
   amount: bigint;
   xmrAddress: string;
   exactOut?: boolean;
+  skipProof?: boolean;
   programId?: PublicKey | string;
   nonce?: bigint;
   commitment?: Commitment;
@@ -53,6 +54,7 @@ export interface BuildRequestWithdrawalTransactionOptions {
   amount: bigint;
   xmrAddress: string;
   exactOut?: boolean;
+  skipProof?: boolean;
   programId?: PublicKey | string;
   nonce?: bigint;
   commitment?: Commitment;
@@ -120,7 +122,7 @@ export async function buildCancelWithdrawalTransaction(options: {
   if (!record.user.equals(options.user) || !getWithdrawalPda(options.user, BigInt(record.nonce.toString()), id).equals(withdrawal)) {
     throw new Error('Only the withdrawal owner can cancel this request');
   }
-  if (!('pending' in record.status)) throw new Error('This withdrawal is already being sent and cannot be canceled');
+  if (!('pending' in record.status || 'pendingWithoutProof' in record.status)) throw new Error('This withdrawal is already being sent and cannot be canceled');
   if (!clock || clock.data.length < 40) throw new Error('Unable to check the withdrawal age');
   if (clock.data.readBigInt64LE(32) - BigInt(record.createdAt.toString()) < BigInt(WITHDRAWAL_CANCEL_DELAY_SECONDS)) {
     throw new Error('Wait until the withdrawal is five minutes old before canceling');
@@ -357,6 +359,7 @@ export async function requestWithdrawalWithKeypair(
     amount: options.amount,
     xmrAddress: options.xmrAddress,
     exactOut: options.exactOut,
+    skipProof: options.skipProof,
     programId: options.programId,
     nonce: options.nonce,
     commitment: options.commitment,
@@ -383,13 +386,13 @@ export async function buildRequestWithdrawalTransaction(
   const userTokenAccount = await getAssociatedTokenAddress(wxmrMint, options.user);
   const nonce = options.nonce ?? await getNextWithdrawalNonce(options.connection, options.user, programId);
   const withdrawalPda = getWithdrawalPda(options.user, nonce, programId);
-  const instruction = await program.methods
-    .requestWithdrawal(
-      new BN(nonce.toString()),
-      new BN(options.amount.toString()),
-      options.xmrAddress,
-      options.exactOut ?? false,
-    )
+  const request = options.skipProof ? program.methods.requestPrivateWithdraw : program.methods.requestWithdrawal;
+  const instruction = await request(
+    new BN(nonce.toString()),
+    new BN(options.amount.toString()),
+    options.xmrAddress,
+    options.exactOut ?? false,
+  )
     .accountsPartial({
       config: getBridgeConfigPda(programId),
       userTokenAccount,

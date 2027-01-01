@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import anchor from '@coral-xyz/anchor';
 import { Keypair, PublicKey, SystemProgram } from '@solana/web3.js';
-import { createBridgeProgram, createReadonlyWallet, buildCancelWithdrawalTransaction, getNextWithdrawalNonce, getWithdrawalPda } from '../dist/bridge.js';
+import { buildRequestWithdrawalTransaction, createBridgeProgram, createReadonlyWallet, buildCancelWithdrawalTransaction, getNextWithdrawalNonce, getWithdrawalPda } from '../dist/bridge.js';
 
 async function fixture({ age = 300, status = 'pending', lastNonce = 16300901271364754805n } = {}) {
   const owner = Keypair.generate().publicKey, other = Keypair.generate().publicKey, mint = Keypair.generate().publicKey;
@@ -40,4 +40,24 @@ test('cancellation builder rejects young, Sending, closed, and another owner req
   }
   const f = await fixture(); await assert.rejects(buildCancelWithdrawalTransaction({ connection: f.connection, user: f.other, withdrawalPda: f.withdrawal }), /Only the withdrawal owner/);
   f.connection.getMultipleAccountsInfo = async () => [null, f.clock]; await assert.rejects(buildCancelWithdrawalTransaction({ connection: f.connection, user: f.owner, withdrawalPda: f.withdrawal }), /already been closed/);
+});
+
+test('only an explicit opt-out selects request_private_withdraw, preserving the request layout', async () => {
+  const { connection, owner, program } = await fixture();
+  const params = { connection, user: owner, amount: 1000000000000n, xmrAddress: 'destination', nonce: 123n, exactOut: true };
+  const build = async skipProof => (await buildRequestWithdrawalTransaction({ ...params, skipProof })).transaction.instructions.at(-1);
+  const regular = await build(undefined), optedOut = await build(true);
+  assert.equal(program.coder.instruction.decode(regular.data).name, 'requestWithdrawal');
+  assert.equal(program.coder.instruction.decode(optedOut.data).name, 'requestPrivateWithdraw');
+  assert.deepEqual(regular.keys, optedOut.keys);
+  assert.deepEqual(regular.data.subarray(8), optedOut.data.subarray(8));
+});
+
+test('an opted-out withdrawal remains cancelable only while pending', async () => {
+  for (const status of ['pendingWithoutProof', 'sendingWithoutProof']) {
+    const f = await fixture({ status });
+    const result = buildCancelWithdrawalTransaction({ connection: f.connection, user: f.owner, withdrawalPda: f.withdrawal });
+    if (status === 'pendingWithoutProof') assert.equal((await result).refundAmount, 9990000000000n);
+    else await assert.rejects(result, /already being sent/);
+  }
 });

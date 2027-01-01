@@ -135,3 +135,26 @@ test('rejects corrupted gzip, wrong transaction IDs and oversized decompression'
   await assert.rejects(decompressRecovery(new Uint8Array([1, 2, 3]), fixture.txid));
   await assert.rejects(decompressRecovery(gzipSync(Buffer.alloc(256001)), fixture.txid), /size limit/);
 });
+
+test('an opted-out completion resolves without a transaction ID or recovery data', async () => {
+  const tx = transaction(Buffer.alloc(0), 0, 0, Array(32).fill(0), '');
+  const completionEvent = (key: string) => event('WithdrawCompletedEvent', {
+    withdrawal_pda: withdrawal, user: owner, amount: new BN('1000000000000'),
+    xmr_address: 'destination', xmr_tx_hash: '', xmr_tx_key: key,
+  });
+  tx.transaction.message.instructions[0].data = utils.bytes.bs58.encode(coder.instruction.encode('complete_withdrawal', {
+    xmr_tx_hash: '', xmr_tx_key: '', recovery_hash: Array(32).fill(0), total: 0, offset: 0, data: Buffer.alloc(0),
+  }));
+  tx.meta!.logMessages!.splice(1, 2, completionEvent(''));
+  const read = () => extractWithdrawalCompletion(tx, withdrawal.toBase58(), owner.toBase58(), 'receipt', 2000);
+  const completion = read()!;
+  assert.equal(completion.status, 'completed');
+  assert.equal(completion.skipProof, true);
+  assert.equal(completion.completionSignature, 'receipt');
+  assert.equal(completion.xmrTxHash, '');
+  assert.equal(completion.recovery, undefined);
+  assert.deepEqual(recoveryPieces(tx, withdrawal.toBase58()), []);
+  await assert.rejects(readSignedXmrTransaction(completion), /no signed transaction/);
+  tx.meta!.logMessages![1] = completionEvent('b'.repeat(64));
+  assert.equal(read(), null);
+});

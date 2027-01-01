@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { NO_PAYMENT_TRACING } from '@/lib/withdrawal-proof-notice';
 import { readSignedXmrTransaction, type WithdrawalCompletion } from '@/lib/withdrawal-history';
 
 export function WithdrawalRecovery({ completion }: { completion: WithdrawalCompletion }) {
@@ -8,6 +9,14 @@ export function WithdrawalRecovery({ completion }: { completion: WithdrawalCompl
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
+  if (completion.skipProof) {
+    return <section className="withdrawal-recovery" aria-label="Withdrawal receipt">
+      <h4>Withdrawal completed without a public proof</h4>
+      <p>The bridge did not publish the Monero transaction ID (TXID), payment key or signed transaction (hex) on Solana.</p>
+      <p>{NO_PAYMENT_TRACING}</p>
+      <a href={`https://solscan.io/tx/${completion.completionSignature}`} target="_blank" rel="noopener noreferrer">View Solana completion</a>
+    </section>;
+  }
   async function load() {
     setLoading(true); setError(null);
     try { setHex(await readSignedXmrTransaction(completion)); }

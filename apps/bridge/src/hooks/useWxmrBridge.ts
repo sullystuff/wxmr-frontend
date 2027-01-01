@@ -65,6 +65,7 @@ export interface WithdrawalInfo {
   xmrAddress: string;
   status: 'pending' | 'sending' | 'completed' | 'reverted';
   createdAt: number;
+  skipProof: boolean;
   completion?: WithdrawalCompletion;
 }
 
@@ -215,10 +216,11 @@ export function useWxmrBridge() {
     if (!getWithdrawalPDA(w.user, BigInt(w.nonce.toString())).equals(withdrawalPda)) {
       throw new Error('Invalid withdrawal account address');
     }
-    const status: WithdrawalInfo['status'] = 'sending' in w.status ? 'sending'
+    const status: WithdrawalInfo['status'] = 'sending' in w.status || 'sendingWithoutProof' in w.status ? 'sending'
       : 'completed' in w.status ? 'completed' : 'reverted' in w.status ? 'reverted' : 'pending';
     return {
       withdrawalPda: withdrawalPda.toBase58(), user: w.user.toBase58(), nonce: BigInt(w.nonce.toString()),
+      skipProof: 'pendingWithoutProof' in w.status || 'sendingWithoutProof' in w.status,
       amount: BigInt(w.amount.toString()), xmrAddress: w.xmrAddress, status, createdAt: w.createdAt.toNumber(),
     };
   }, [readProgram, wallet.publicKey, getWithdrawalPDA]);
@@ -384,6 +386,7 @@ export function useWxmrBridge() {
     xmrAddress: string,
     exactOut: boolean,
     reviewedFeeBps: number,
+    skipProof = false,
   ): Promise<{ signature: string; withdrawalPda: string } | null> => {
     if (!program || !wallet.publicKey) return null;
 
@@ -415,8 +418,8 @@ export function useWxmrBridge() {
       // Save before asking the wallet to sign: an uncertain confirmation must remain discoverable.
       markWithdrawalPending(PROGRAM_ID.toBase58(), wallet.publicKey.toBase58(), withdrawalPda.toBase58());
 
-      const signature = await program.methods
-        .requestWithdrawal(new BN(nonce.toString()), new BN(amount.toString()), xmrAddress, exactOut)
+      const request = skipProof ? program.methods.requestPrivateWithdraw : program.methods.requestWithdrawal;
+      const signature = await request(new BN(nonce.toString()), new BN(amount.toString()), xmrAddress, exactOut)
         .accountsPartial({
           config: getBridgeConfigPDA(),
           userTokenAccount,
@@ -455,8 +458,8 @@ export function useWxmrBridge() {
       const withdrawal = await program.account.withdrawalRecord.fetch(new PublicKey(withdrawalPda));
       
       let status: WithdrawalInfo['status'] = 'pending';
-      if ('pending' in withdrawal.status) status = 'pending';
-      else if ('sending' in withdrawal.status) status = 'sending';
+      if ('pending' in withdrawal.status || 'pendingWithoutProof' in withdrawal.status) status = 'pending';
+      else if ('sending' in withdrawal.status || 'sendingWithoutProof' in withdrawal.status) status = 'sending';
       else if ('completed' in withdrawal.status) status = 'completed';
       else if ('reverted' in withdrawal.status) status = 'reverted';
 
@@ -466,6 +469,7 @@ export function useWxmrBridge() {
         nonce: BigInt(withdrawal.nonce.toString()),
         amount: BigInt(withdrawal.amount.toString()),
         xmrAddress: withdrawal.xmrAddress,
+        skipProof: 'pendingWithoutProof' in withdrawal.status || 'sendingWithoutProof' in withdrawal.status,
         status,
         createdAt: withdrawal.createdAt.toNumber(),
       };
